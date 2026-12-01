@@ -106,22 +106,25 @@ module m_psmlout
 
 !Input variables
  integer :: lmax,lloc,iexc,mmax,mxprj,nrl0,icmod
- integer :: nproj(6)
+ integer :: nproj(:)
  integer :: irct ! index of point at which rho_core is matched
  logical :: srel ! whether it is scalar-relativistic or not
  real(dp) :: drl,zz,zion,epstot
- real(dp), target :: rr(mmax),vpuns(mmax,5),rho(mmax),vkb(mmax,mxprj,4)
- real(dp), target :: rhomod(mmax,5)
- real(dp):: rc(6),evkb(mxprj,4)
+ ! Arrays are assumed-shape, so that they always have the caller's
+ ! extents (explicit-shape dummies with the ONCVPSP-3 layout corrupted
+ ! the projectors in psml-4.0.1-76). Extents are checked below.
+ real(dp), target :: rr(:),vpuns(:,:),rho(:),vkb(:,:,:)
+ real(dp), target :: rhomod(:,:)
+ real(dp):: rc(:),evkb(:,:)
  character*2 :: atsym
- real(dp) :: uupsa(mmax,nv)
+ real(dp) :: uupsa(:,:)
  character(len=40) :: fname
 
 !additional input for upf output to echo input file, all as defined
 ! in the main program
- integer :: na(30),la(30)
+ integer :: na(:),la(:)
  integer :: nc,nv
- real(dp) :: fa(30),epa(mxprj,6),ea(30)
+ real(dp) :: fa(:),epa(:,:),ea(:)
  character*4 :: psfile
 
 !Local variables
@@ -168,9 +171,26 @@ module m_psmlout
   external :: dpnint   ! Resampler + extrapolator to r=0
 
  !---
-  
+
+  ! Array extents must match the layout of the caller (oncvpsp.F90,
+  ! oncvpsp_nr.F90)
+  call require(size(rr) == mmax .and. size(rho) == mmax, "rr, rho: size /= mmax")
+  call require(size(vpuns,1) == mmax .and. size(vpuns,2) >= 5, "vpuns: shape")
+  call require(size(rhomod,1) == mmax, "rhomod: shape")
+  call require(size(vkb,1) == mmax .and. size(vkb,2) == mxprj .and. &
+               size(vkb,3) >= lmax+1, "vkb: shape /= (mmax,mxprj,>=lmax+1)")
+  call require(size(evkb,1) == mxprj .and. size(evkb,2) >= lmax+1, &
+               "evkb: shape /= (mxprj,>=lmax+1)")
+  call require(size(epa,1) == mxprj .and. size(epa,2) >= lmax+1, &
+               "epa: shape /= (mxprj,>=lmax+1)")
+  call require(size(nproj) >= lmax+1 .and. size(rc) >= lmax+1, "nproj, rc: size")
+  call require(maxval(nproj(1:lmax+1)) <= mxprj, "nproj > mxprj")
+  call require(size(uupsa,1) == mmax .and. size(uupsa,2) >= nv, "uupsa: shape")
+  call require(min(size(na),size(la),size(fa),size(ea)) >= nc+nv, &
+               "na, la, fa, ea: size < nc+nv")
+
   call get_psml_options(write_wfns,check_interp)
-  
+
   call date_and_time(VALUES=dtime)
   write(datestr,"(i4,'-',i2.2,'-',i2.2)") dtime(1:3)
 
@@ -475,6 +495,8 @@ module m_psmlout
             endif
             write(fname,"(a,i1,a,i1,a)") "proj.l=", l1-1, ".seq=", jj,".check"
             call check_grid(r,div_by_r,npts,r0,f0,nrl,fname)
+            call check_projector("proj", l1-1, jj, evkb(jj,l1), &
+                                 vkb(:,jj,l1), f0(1:nrl))
             call write_psml_item(xf, class="proj", &
                                  seq=jj, l=l1-1, &
                                  ekb=evkb(jj,l1), &
@@ -594,22 +616,24 @@ end subroutine psmlout
 
 !Input variables
  integer :: lmax,lloc,iexc,mmax,mxprj,nrl0,icmod
- integer :: nproj(6)
+ integer :: nproj(:)
  integer :: irct ! index of point at which rho_core is matched
  real(dp) :: drl,zz,zion,epstot
- real(dp), target :: rr(mmax),vpuns(mmax,5,2),rho(mmax),vkb(mmax,mxprj,4,2)
- real(dp), target :: rhomod(mmax,5)
- real(dp) :: vpuns_sr(mmax,5)
- real(dp):: rc(6),evkb(mxprj,4,2)
- real(dp), target :: vsr(mmax,2*mxprj,4),vso(mmax,2*mxprj,4)
- real(dp) :: esr(2*mxprj,4),eso(2*mxprj,4)
+ ! Assumed-shape arrays: see the comment in psmlout. Extents are
+ ! checked below.
+ real(dp), target :: rr(:),vpuns(:,:,:),rho(:),vkb(:,:,:,:)
+ real(dp), target :: rhomod(:,:)
+ real(dp) :: vpuns_sr(:,:)
+ real(dp):: rc(:),evkb(:,:,:)
+ real(dp), target :: vsr(:,:,:),vso(:,:,:)
+ real(dp) :: esr(:,:),eso(:,:)
  character*2 :: atsym
 
- integer :: na(30),la(30)
+ integer :: na(:),la(:)
  integer :: nc,nv
- real(dp) :: fa(30),epa(mxprj,6,2),ea(30,2)
+ real(dp) :: fa(:),epa(:,:,:),ea(:,:)
  character*4 :: psfile
- real(dp) :: uupsa(mmax,2,nv)
+ real(dp) :: uupsa(:,:,:)
 
 
 !Local variables
@@ -653,7 +677,34 @@ end subroutine psmlout
   character(len=40) :: fname, relat_output_spec
   logical :: write_wfns, want_sr_so_form, want_lj_form
  !---
-  
+
+  ! Array extents must match the layout of the caller (oncvpsp_r.F90)
+  call require(size(rr) == mmax .and. size(rho) == mmax, "rr, rho: size /= mmax")
+  call require(size(vpuns,1) == mmax .and. size(vpuns,2) >= 5 .and. &
+               size(vpuns,3) == 2, "vpuns: shape")
+  call require(size(vpuns_sr,1) == mmax .and. size(vpuns_sr,2) >= 5, &
+               "vpuns_sr: shape")
+  call require(size(rhomod,1) == mmax, "rhomod: shape")
+  call require(size(vkb,1) == mmax .and. size(vkb,2) == mxprj .and. &
+               size(vkb,3) >= lmax+1 .and. size(vkb,4) == 2, &
+               "vkb: shape /= (mmax,mxprj,>=lmax+1,2)")
+  call require(size(evkb,1) == mxprj .and. size(evkb,2) >= lmax+1 .and. &
+               size(evkb,3) == 2, "evkb: shape /= (mxprj,>=lmax+1,2)")
+  call require(size(epa,1) == mxprj .and. size(epa,2) >= lmax+1 .and. &
+               size(epa,3) == 2, "epa: shape /= (mxprj,>=lmax+1,2)")
+  call require(size(vsr,1) == mmax .and. size(vsr,2) == 2*mxprj .and. &
+               size(vsr,3) >= lmax+1, "vsr: shape /= (mmax,2*mxprj,>=lmax+1)")
+  call require(all(shape(vso) == shape(vsr)), "vso: shape /= shape(vsr)")
+  call require(size(esr,1) == 2*mxprj .and. size(esr,2) >= lmax+1, &
+               "esr: shape /= (2*mxprj,>=lmax+1)")
+  call require(all(shape(eso) == shape(esr)), "eso: shape /= shape(esr)")
+  call require(size(nproj) >= lmax+1 .and. size(rc) >= lmax+1, "nproj, rc: size")
+  call require(maxval(nproj(1:lmax+1)) <= mxprj, "nproj > mxprj")
+  call require(size(uupsa,1) == mmax .and. size(uupsa,2) == 2 .and. &
+               size(uupsa,3) >= nv, "uupsa: shape")
+  call require(min(size(na),size(la),size(fa),size(ea,1)) >= nc+nv .and. &
+               size(ea,2) == 2, "na, la, fa, ea: size")
+
   call get_psml_options(write_wfns,check_interp,relat_output_spec)
 
   ! Output options
@@ -1022,6 +1073,10 @@ end subroutine psmlout
            if(abs(eso(ii,l1))>0.0d0) npr_so(l1)=npr_so(l1)+1
         end do
      end if
+     ! Every non-local channel must have a scalar-relativistic part
+     if (nproj(l1) > 0 .and. l1 /= lloc+1) then
+        call require(npr_sr(l1) > 0, "no non-zero esr for l=" // str(l1-1))
+     end if
   end do
 
       call xml_NewElement(xf,"nonlocal-projectors")
@@ -1039,6 +1094,8 @@ end subroutine psmlout
             endif
             write(fname,"(a,i1,a,i1,a)") "proj-sr.l=", l1-1, ".seq=", jj,".check"
             call check_grid(r,div_by_r,npts,r0,f0,nrl,fname)
+            call check_projector("proj-sr", l1-1, jj, esr(jj,l1), &
+                                 vsr(:,jj,l1), f0(1:nrl))
             call write_psml_item(xf, class="proj", &
                                  seq=jj, l=l1-1, &
                                  ekb=esr(jj,l1), &
@@ -1064,6 +1121,8 @@ end subroutine psmlout
             endif
             write(fname,"(a,i1,a,i1,a)") "proj-so.l=", l1-1, ".seq=", jj,".check"
             call check_grid(r,div_by_r,npts,r0,f0,nrl,fname)
+            call check_projector("proj-so", l1-1, jj, eso(jj,l1), &
+                                 vso(:,jj,l1), f0(1:nrl))
             call write_psml_item(xf, class="proj", &
                                  seq=jj, l=l1-1, &
                                  ekb=eso(jj,l1), &
@@ -1102,6 +1161,8 @@ end subroutine psmlout
                write(fname,"(a,i1,a,f3.1,a,i1,a)") "proj-lj.l=", l1-1, ".j=", jval, &
                                                    ".seq=", jj, ".check"
                call check_grid(r,div_by_r,npts,r0,f0,nrl,fname)
+               call check_projector("proj-lj", l1-1, jj, evkb(jj,l1,1), &
+                                    vkb(:,jj,l1,1), f0(1:nrl), jval)
                call write_psml_item(xf, class="proj", &
                                  seq=jj, l=l1-1, j=jval, &
                                  ekb=evkb(jj,l1,1), &
@@ -1129,6 +1190,8 @@ end subroutine psmlout
                  write(fname,"(a,i1,a,f3.1,a,i1,a)") "proj-lj.l=", l1-1, ".j=", jval, &
                                                    ".seq=", jj, ".check"
                  call check_grid(r,div_by_r,npts,r0,f0,nrl,fname)
+                 call check_projector("proj-lj", l1-1, jj, evkb(jj,l1,jk), &
+                                      vkb(:,jj,l1,jk), f0(1:nrl), jval)
                  call write_psml_item(xf, class="proj", &
                                  seq=jj, l=l1-1, j=jval, &
                                  ekb=evkb(jj,l1,jk), &
@@ -1215,6 +1278,44 @@ CONTAINS
 end subroutine configuration_info
 
 end subroutine psmlout_r
+
+subroutine require(condition,message)
+! Stop with a message if an internal consistency condition fails
+  logical, intent(in)          :: condition
+  character(len=*), intent(in) :: message
+  if (.not. condition) then
+     write(6,'(a)') "PSML output: consistency check failed: " // message
+     write(0,'(a)') "PSML output: consistency check failed: " // message
+     stop
+  endif
+end subroutine require
+
+subroutine check_projector(label,l,seq,ekb,v,f,jval)
+! Checks a projector just before it is written: it must have a
+! non-zero, finite coefficient and a non-zero radial function, both on
+! the log grid (v) and on the output grid (f). An all-zero projector
+! with ekb=0 is what the psml-4.0.1-76 shape bug produced.
+  character(len=*), intent(in)   :: label
+  integer, intent(in)            :: l, seq
+  real(dp), intent(in)           :: ekb
+  real(dp), intent(in)           :: v(:), f(:)
+  real(dp), intent(in), optional :: jval
+
+  character(len=60) :: id
+
+  if (present(jval)) then
+     write(id,"(a,' l=',i1,' j=',f3.1,' seq=',i1)") label, l, jval, seq
+  else
+     write(id,"(a,' l=',i1,' seq=',i1)") label, l, seq
+  endif
+  call require(ekb /= 0.0_dp, trim(id) // ": ekb is zero")
+  call require(abs(ekb) <= huge(ekb), trim(id) // ": ekb is not finite")
+  call require(maxval(abs(v)) > 0.0_dp, trim(id) // ": projector is zero")
+  call require(maxval(abs(f)) > 0.0_dp, &
+               trim(id) // ": resampled projector is zero")
+  call require(all(abs(f) <= huge(f)), &
+               trim(id) // ": resampled projector is not finite")
+end subroutine check_projector
 
 subroutine add_data(xf,f)
   use xmlf90_wxml
