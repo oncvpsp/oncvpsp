@@ -27,6 +27,11 @@ module m_psmlout
   public :: get_ec_hints
   private
 
+  ! Callers pass cvgplt(2,7,mxprj,4) (sr, nr) or cvgplt(2,7,mxprj,4,2) (r)
+  interface get_ec_hints
+     module procedure get_ec_hints_sr, get_ec_hints_r
+  end interface get_ec_hints
+
   integer, parameter :: dp = selected_real_kind(10,100)
 
   
@@ -34,7 +39,7 @@ module m_psmlout
   
   character(len=*), parameter :: PSML_VERSION = "1.1"
   character(len=*), parameter :: PSML_NAMESPACE = "http://esl.cecam.org/PSML/ns/1.1"
-  character(len=*), parameter, public :: PSML_PATCH = "psml-4.0.1-81"
+  character(len=*), parameter, public :: PSML_PATCH = "psml-4.0.1-82"
   character(len=*), parameter, public :: PSML_CREATOR = "ONCVPSP-4.0.1" // "+" // PSML_PATCH
   character(len=*), parameter :: PSML_FILENAME = "ONCVPSPPSML"
 
@@ -1816,17 +1821,63 @@ subroutine get_psml_options(write_wfns,check_interp,relat_output_spec)
 
 end subroutine get_psml_options
 
-subroutine get_ec_hints(cvgplt) 
+subroutine get_ec_hints_sr(cvgplt)
 ! Find cutoff hints 'a la pseudo-dojo (ppgen starting point)'
-  real(dp), intent(in) :: cvgplt(2,7,2,4)
+! cvgplt(1:2, error level, projector, l) as filled by run_optimize:
+! cvgplt(1,...) is the cutoff (Ha), cvgplt(2,...) the error level (Ha)
+  real(dp), intent(in) :: cvgplt(:,:,:,:)
 
   integer :: i
-  
-    ! Take the maxima over angular momenta; nearest integer
+
+  call check_cvgplt_shape(size(cvgplt,1),size(cvgplt,2))
+  ! First projector of each channel; maximum over angular momenta
   do i = 1, 7
-     ec_hint(i) = hint_t(cvgplt(2,i,1,1),nint(maxval(cvgplt(1,i,1,:))))
+     ec_hint(i) = hint_t(err_level_of(i),nint(maxval(cvgplt(1,i,1,:))))
   enddo
-  
-end subroutine get_ec_hints
+  call check_ec_hints()
+
+end subroutine get_ec_hints_sr
+
+subroutine get_ec_hints_r(cvgplt)
+! Fully relativistic version: cvgplt(1:2, level, projector, l, kappa)
+  real(dp), intent(in) :: cvgplt(:,:,:,:,:)
+
+  integer :: i
+
+  call check_cvgplt_shape(size(cvgplt,1),size(cvgplt,2))
+  ! First projector of each channel; maximum over l and both kappa values
+  do i = 1, 7
+     ec_hint(i) = hint_t(err_level_of(i),nint(maxval(cvgplt(1,i,1,:,:))))
+  enddo
+  call check_ec_hints()
+
+end subroutine get_ec_hints_r
+
+subroutine check_cvgplt_shape(n1,n2)
+  integer, intent(in) :: n1, n2
+  if (n1 /= 2 .or. n2 /= 7) then
+     write(6,'(a,2i4)') 'get_ec_hints: unexpected cvgplt shape: ', n1, n2
+     stop
+  endif
+end subroutine check_cvgplt_shape
+
+function err_level_of(i) result(err)
+! Error levels used in run_optimize: 0.01 * 10**(-(i-1)/2), i=1..7
+  integer, intent(in) :: i
+  real(dp) :: err
+  err = 0.01_dp * sqrt(0.1_dp)**(i-1)
+end function err_level_of
+
+subroutine check_ec_hints()
+! The low/normal/high hints written to the PSML file (levels 5, 6, 7)
+! must be positive and non-decreasing
+  if (ec_hint(5)%cutoff_hint <= 0 .or.                         &
+      ec_hint(5)%cutoff_hint > ec_hint(6)%cutoff_hint .or.     &
+      ec_hint(6)%cutoff_hint > ec_hint(7)%cutoff_hint) then
+     write(6,'(a,3i8)') 'get_ec_hints: inconsistent cutoff hints ' // &
+          '(low, normal, high): ', ec_hint(5:7)%cutoff_hint
+     stop
+  endif
+end subroutine check_ec_hints
 
 end module m_psmlout
