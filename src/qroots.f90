@@ -57,6 +57,9 @@
 
  qroot(:)=0.0d0
  iroot=2
+! the test below evaluates dlgd*dlgd_last at ii=1 too (Fortran does not
+! short-circuit .and.), so dlgd_last must be defined
+ dlgd_last=0.0d0
  do ii=1,nq
   qq=dltq*ii
   call sbf_rc_der(ll,qq,rc,sbfd)
