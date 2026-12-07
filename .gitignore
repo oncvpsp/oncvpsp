@@ -28,3 +28,11 @@ tests/data/*.diff
 tests/data/*.oncvpsp.*
 tests/data/TEST.report
 tests/data/_tmp_input
+
+# scripts/run_tests.sh, scripts/run_libxc_matrix.sh outputs
+tests/run/
+# scripts/debug: preload library and the real executables behind the wrappers
+scripts/debug/snanheap.so
+scripts/debug/snanheap.dylib
+src/*.bin
+build/bin/*.bin

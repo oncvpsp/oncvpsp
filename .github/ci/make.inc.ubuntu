@@ -1,0 +1,22 @@
+# make.inc for the GitHub Actions runners (ubuntu-24.04, distribution
+# gfortran, LAPACK/BLAS and libxc); copied over the tracked make.inc, which
+# holds developer-specific paths.
+# The optimization flags are those of the tracked make.inc; the checks
+# (-fcheck=all, -ffpe-trap, -finit-integer) make out-of-bounds accesses,
+# invalid operations and some uses of uninitialized variables visible.
+# -finit-real=snan is left to the -O0 debug build (make.inc.ubuntu.debug):
+# at -O3 the compiler evaluates branches speculatively, and an sNaN in a local
+# that the taken branch never uses then traps (seen in xc_functl_get_vxc,
+# functionals.F90: c of the TB09 branch).
+F77        = gfortran
+F90        = gfortran
+FLINKER    = $(F90)
+CC         = gcc
+FCCPPFLAGS = -ansi -I/usr/include
+FFLAGS     = -O3 -ffast-math -funroll-loops -fallow-argument-mismatch -g -fbacktrace -ffree-line-length-0 -fcheck=all -ffpe-trap=invalid,zero,overflow -finit-integer=-999999999 -I/usr/include
+CFLAGS     = -O3
+# libxc from libxc-dev (5.2.3 on ubuntu-24.04): the Fortran 2003 interface
+# module xc_f03_lib_m.mod is in /usr/include, which gfortran does not search
+# for modules by default
+LIBS       = -llapack -lblas -lxcf03 -lxc
+OBJS_LIBXC = functionals.o exc_libxc.o

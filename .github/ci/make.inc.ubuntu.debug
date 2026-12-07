@@ -1,0 +1,13 @@
+# Debug make.inc for the weekly signalling-NaN job (.github/workflows/weekly.yml):
+# the CI make.inc with an unoptimized, fully checked build. Copied to make.inc;
+# the include finds the CI make.inc from the directory of make.inc itself
+# (make.inc is included as ../make.inc from src/ and as make.inc from the top).
+#   -O0                no optimization: every uninitialized read is executed
+#                      as written (-O3 can drop or reorder them)
+#   -finit-real=snan   local reals start as signalling NaNs (allocatable arrays
+#   -finit-integer=... are covered by scripts/debug/snanheap.c instead)
+#   -ffpe-trap=invalid,zero,overflow
+#                      underflow is left out: it is a legitimate result of
+#                      exponentials (functionals, wave-function tails)
+include $(dir $(lastword $(MAKEFILE_LIST))).github/ci/make.inc.ubuntu
+FFLAGS = -O0 -g -fbacktrace -ffree-line-length-0 -fallow-argument-mismatch -fcheck=all -ffpe-trap=invalid,zero,overflow -finit-real=snan -finit-integer=-999999999 -I/usr/include

@@ -28,6 +28,29 @@ cmake --build build -t install
 
 3. `cd tests/data; evaluate TEST.report`
 
+### Test scripts
+
+Besides the CTest cases (`fldiff.pl -easy` comparisons of the outputs), two
+scripts check key quantities with tight tolerances. Both work with either
+build: the executables are taken from `src/` (make) or `build/bin/` (CMake),
+or from `BINDIR`; `NPROC` sets the number of parallel runs; outputs go to
+`tests/run/`.
+
+    sh scripts/run_tests.sh              # ~20 s with NPROC=8
+    sh scripts/run_libxc_matrix.sh quick # or full: ~800 runs, ~6 min with NPROC=8
+
+`run_tests.sh` runs every reference input with `oncvpsp.x` and `oncvpspr.x`
+and compares the all-electron and pseudoatom total energies, all valence
+eigenvalues and total energies of the test configurations, the excitation
+errors, the ghost-test energies and the PSML data with `tests/refs`; it also
+runs `oncvpspnr.x` to completion (there are no non-relativistic references)
+and checks that every PSML file is well-formed (`xmllint`).
+`run_libxc_matrix.sh` runs inputs with a set of libxc LDA and GGA functionals
+in all three programs and checks that libxc PZ and PBE reproduce the internal
+functionals. The GitHub workflows `.github/workflows/ci.yml` (pull requests)
+and `weekly.yml` (full matrix, and a debug build with a signalling-NaN heap,
+see `scripts/debug/README.md`) run them.
+
 The code provided here is intended for a Linux or Unix system with a Fortran 95 compiler.
 Your system must have LAPACK and BLAS installed to compile ONCVPSP, and
 gnuplot installed and in your `$PATH` to run it as recommended.  If these are

@@ -1,0 +1,125 @@
+name: Weekly extended tests
+
+# Weekly run, on every open pull request that was updated in the last 7 days,
+# merged into its base branch (refs/pull/N/merge), and on master, of
+#   - the full libxc matrix (scripts/run_libxc_matrix.sh full, ~800 runs)
+#   - the test scripts on a -O0 debug build with every heap allocation filled
+#     with signalling NaNs (scripts/debug/), which traps on any arithmetic use
+#     of an uninitialized real
+# A manual run (workflow_dispatch) tests the selected branch instead.
+# Scheduled and manual runs only exist once this file is on the default branch.
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'   # Mondays 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  select:
+    name: Select what to test
+    runs-on: ubuntu-24.04
+    outputs:
+      refs: ${{ steps.select.outputs.refs }}
+    steps:
+      - id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            refs="[\"$REF\"]"
+          else
+            since=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+            refs=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open \
+                     --json number,updatedAt \
+                     --jq "[\"refs/heads/master\"] + [.[] | select(.updatedAt >= \"$since\")
+                                 | \"refs/pull/\(.number)/merge\"]")
+          fi
+          echo "refs=$refs"
+          echo "refs=$refs" >> "$GITHUB_OUTPUT"
+
+  full-matrix:
+    name: full matrix ${{ matrix.ref }}
+    needs: select
+    if: needs.select.outputs.refs != '[]'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: ${{ fromJSON(needs.select.outputs.refs) }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+
+      - name: Install compiler and libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gfortran liblapack-dev libblas-dev libxc-dev libxml2-utils
+
+      - name: Use the CI make.inc
+        run: cp .github/ci/make.inc.ubuntu make.inc
+
+      - name: Build
+        run: make -C src -j$(nproc) all
+
+      - name: libxc functional matrix (full)
+        run: NPROC=$(nproc) sh scripts/run_libxc_matrix.sh full
+
+      - name: Upload test outputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-matrix-outputs-${{ strategy.job-index }}
+          path: tests/run/
+
+  snan-debug:
+    name: sNaN heap, -O0 debug build ${{ matrix.ref }}
+    needs: select
+    if: needs.select.outputs.refs != '[]'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: ${{ fromJSON(needs.select.outputs.refs) }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+
+      - name: Install compiler and libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gfortran liblapack-dev libblas-dev libxc-dev libxml2-utils
+
+      - name: Use the debug CI make.inc
+        run: cp .github/ci/make.inc.ubuntu.debug make.inc
+
+      - name: Build
+        run: make -C src -j$(nproc) all
+
+      # src/oncvpsp*.x become wrappers that preload scripts/debug/snanheap.so
+      - name: Fill the heap with signalling NaNs
+        run: sh scripts/debug/snan_wrap.sh on
+
+      - name: Reference tests
+        run: NPROC=$(nproc) sh scripts/run_tests.sh
+
+      - name: libxc functional matrix (quick)
+        run: NPROC=$(nproc) sh scripts/run_libxc_matrix.sh quick
+
+      - name: Upload test outputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snan-debug-outputs-${{ strategy.job-index }}
+          path: tests/run/
