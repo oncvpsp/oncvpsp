@@ -1928,13 +1928,17 @@ subroutine get_ec_hints_sr(cvgplt)
 ! cvgplt(1,...) is the cutoff (Ha), cvgplt(2,...) the error level (Ha)
   real(dp), intent(in) :: cvgplt(:,:,:,:)
 
-  integer :: i
+  integer :: i, l
 
   call check_cvgplt_shape(size(cvgplt,1),size(cvgplt,2))
+  do l = 1, size(cvgplt,4)
+     call warn_unreached_levels(cvgplt(1,:,1,l), l-1, 0)
+  enddo
   ! First projector of each channel; maximum over angular momenta
   do i = 1, 7
      ec_hint(i) = hint_t(err_level_of(i),nint(maxval(cvgplt(1,i,1,:))))
   enddo
+  call make_ec_hints_monotonic()
   call check_ec_hints()
 
 end subroutine get_ec_hints_sr
@@ -1943,13 +1947,19 @@ subroutine get_ec_hints_r(cvgplt)
 ! Fully relativistic version: cvgplt(1:2, level, projector, l, kappa)
   real(dp), intent(in) :: cvgplt(:,:,:,:,:)
 
-  integer :: i
+  integer :: i, l, ikap
 
   call check_cvgplt_shape(size(cvgplt,1),size(cvgplt,2))
+  do ikap = 1, size(cvgplt,5)
+     do l = 1, size(cvgplt,4)
+        call warn_unreached_levels(cvgplt(1,:,1,l,ikap), l-1, ikap)
+     enddo
+  enddo
   ! First projector of each channel; maximum over l and both kappa values
   do i = 1, 7
      ec_hint(i) = hint_t(err_level_of(i),nint(maxval(cvgplt(1,i,1,:,:))))
   enddo
+  call make_ec_hints_monotonic()
   call check_ec_hints()
 
 end subroutine get_ec_hints_r
@@ -1968,6 +1978,42 @@ function err_level_of(i) result(err)
   real(dp) :: err
   err = 0.01_dp * sqrt(0.1_dp)**(i-1)
 end function err_level_of
+
+subroutine warn_unreached_levels(cutoff, l, ikap)
+! run_optimize leaves cvgplt at zero for the error levels that the
+! residual kinetic energy of a projector never reaches. A channel with a
+! cutoff at the first level but none at a later one has not reached that
+! level, and the hint for it is only a lower bound.
+! ikap = 0 in the sr/nr case, else the kappa index of the fr case.
+  real(dp), intent(in) :: cutoff(:)
+  integer, intent(in)  :: l, ikap
+  integer :: i
+  if (cutoff(1) <= 0.0_dp) return   ! channel not present
+  do i = 2, size(cutoff)
+     if (cutoff(i) <= 0.0_dp) then
+        if (ikap == 0) then
+           write(6,'(a,i2,a,1p,e9.2,a)') 'WARNING get_ec_hints: l=', l, &
+                ' projector 1 does not reach the error level ', &
+                err_level_of(i), ' Ha; its cutoff hint is a lower bound'
+        else
+           write(6,'(a,i2,a,i2,a,1p,e9.2,a)') 'WARNING get_ec_hints: l=', l, &
+                ' kappa index ', ikap, &
+                ' projector 1 does not reach the error level ', &
+                err_level_of(i), ' Ha; its cutoff hint is a lower bound'
+        endif
+     endif
+  enddo
+end subroutine warn_unreached_levels
+
+subroutine make_ec_hints_monotonic()
+! A smaller error level never needs a lower cutoff: when the channel that
+! sets a hint does not reach the next level, carry the hint forward
+  integer :: i
+  do i = 2, 7
+     ec_hint(i)%cutoff_hint = max(ec_hint(i)%cutoff_hint, &
+                                  ec_hint(i-1)%cutoff_hint)
+  enddo
+end subroutine make_ec_hints_monotonic
 
 subroutine check_ec_hints()
 ! The low/normal/high hints written to the PSML file (levels 5, 6, 7)
