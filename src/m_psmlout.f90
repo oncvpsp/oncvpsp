@@ -27,6 +27,11 @@ module m_psmlout
   public :: get_ec_hints
   private
 
+  ! Callers pass cvgplt(2,7,mxprj,4) (sr, nr) or cvgplt(2,7,mxprj,4,2) (r)
+  interface get_ec_hints
+     module procedure get_ec_hints_sr, get_ec_hints_r
+  end interface get_ec_hints
+
   integer, parameter :: dp = selected_real_kind(10,100)
 
   
@@ -34,7 +39,7 @@ module m_psmlout
   
   character(len=*), parameter :: PSML_VERSION = "1.1"
   character(len=*), parameter :: PSML_NAMESPACE = "http://esl.cecam.org/PSML/ns/1.1"
-  character(len=*), parameter, public :: PSML_PATCH = "psml-4.0.1-81"
+  character(len=*), parameter, public :: PSML_PATCH = "psml-4.0.1-82"
   character(len=*), parameter, public :: PSML_CREATOR = "ONCVPSP-4.0.1" // "+" // PSML_PATCH
   character(len=*), parameter :: PSML_FILENAME = "ONCVPSPPSML"
 
@@ -101,22 +106,25 @@ module m_psmlout
 
 !Input variables
  integer :: lmax,lloc,iexc,mmax,mxprj,nrl0,icmod
- integer :: nproj(6)
+ integer :: nproj(:)
  integer :: irct ! index of point at which rho_core is matched
  logical :: srel ! whether it is scalar-relativistic or not
  real(dp) :: drl,zz,zion,epstot
- real(dp), target :: rr(mmax),vpuns(mmax,5),rho(mmax),vkb(mmax,mxprj,4)
- real(dp), target :: rhomod(mmax,5)
- real(dp):: rc(6),evkb(mxprj,4)
+ ! Arrays are assumed-shape, so that they always have the caller's
+ ! extents (explicit-shape dummies with the ONCVPSP-3 layout corrupted
+ ! the projectors in psml-4.0.1-76). Extents are checked below.
+ real(dp), target :: rr(:),vpuns(:,:),rho(:),vkb(:,:,:)
+ real(dp), target :: rhomod(:,:)
+ real(dp):: rc(:),evkb(:,:)
  character*2 :: atsym
- real(dp) :: uupsa(mmax,nv)
+ real(dp) :: uupsa(:,:)
  character(len=40) :: fname
 
 !additional input for upf output to echo input file, all as defined
 ! in the main program
- integer :: na(30),la(30)
+ integer :: na(:),la(:)
  integer :: nc,nv
- real(dp) :: fa(30),epa(mxprj,6),ea(30)
+ real(dp) :: fa(:),epa(:,:),ea(:)
  character*4 :: psfile
 
 !Local variables
@@ -163,9 +171,26 @@ module m_psmlout
   external :: dpnint   ! Resampler + extrapolator to r=0
 
  !---
-  
+
+  ! Array extents must match the layout of the caller (oncvpsp.F90,
+  ! oncvpsp_nr.F90)
+  call require(size(rr) == mmax .and. size(rho) == mmax, "rr, rho: size /= mmax")
+  call require(size(vpuns,1) == mmax .and. size(vpuns,2) >= 5, "vpuns: shape")
+  call require(size(rhomod,1) == mmax, "rhomod: shape")
+  call require(size(vkb,1) == mmax .and. size(vkb,2) == mxprj .and. &
+               size(vkb,3) >= lmax+1, "vkb: shape /= (mmax,mxprj,>=lmax+1)")
+  call require(size(evkb,1) == mxprj .and. size(evkb,2) >= lmax+1, &
+               "evkb: shape /= (mxprj,>=lmax+1)")
+  call require(size(epa,1) == mxprj .and. size(epa,2) >= lmax+1, &
+               "epa: shape /= (mxprj,>=lmax+1)")
+  call require(size(nproj) >= lmax+1 .and. size(rc) >= lmax+1, "nproj, rc: size")
+  call require(maxval(nproj(1:lmax+1)) <= mxprj, "nproj > mxprj")
+  call require(size(uupsa,1) == mmax .and. size(uupsa,2) >= nv, "uupsa: shape")
+  call require(min(size(na),size(la),size(fa),size(ea)) >= nc+nv, &
+               "na, la, fa, ea: size < nc+nv")
+
   call get_psml_options(write_wfns,check_interp)
-  
+
   call date_and_time(VALUES=dtime)
   write(datestr,"(i4,'-',i2.2,'-',i2.2)") dtime(1:3)
 
@@ -470,6 +495,8 @@ module m_psmlout
             endif
             write(fname,"(a,i1,a,i1,a)") "proj.l=", l1-1, ".seq=", jj,".check"
             call check_grid(r,div_by_r,npts,r0,f0,nrl,fname)
+            call check_projector("proj", l1-1, jj, evkb(jj,l1), &
+                                 vkb(:,jj,l1), f0(1:nrl))
             call write_psml_item(xf, class="proj", &
                                  seq=jj, l=l1-1, &
                                  ekb=evkb(jj,l1), &
@@ -589,22 +616,24 @@ end subroutine psmlout
 
 !Input variables
  integer :: lmax,lloc,iexc,mmax,mxprj,nrl0,icmod
- integer :: nproj(6)
+ integer :: nproj(:)
  integer :: irct ! index of point at which rho_core is matched
  real(dp) :: drl,zz,zion,epstot
- real(dp), target :: rr(mmax),vpuns(mmax,5,2),rho(mmax),vkb(mmax,mxprj,4,2)
- real(dp), target :: rhomod(mmax,5)
- real(dp) :: vpuns_sr(mmax,5)
- real(dp):: rc(6),evkb(mxprj,4,2)
- real(dp), target :: vsr(mmax,2*mxprj,4),vso(mmax,2*mxprj,4)
- real(dp) :: esr(2*mxprj,4),eso(2*mxprj,4)
+ ! Assumed-shape arrays: see the comment in psmlout. Extents are
+ ! checked below.
+ real(dp), target :: rr(:),vpuns(:,:,:),rho(:),vkb(:,:,:,:)
+ real(dp), target :: rhomod(:,:)
+ real(dp) :: vpuns_sr(:,:)
+ real(dp):: rc(:),evkb(:,:,:)
+ real(dp), target :: vsr(:,:,:),vso(:,:,:)
+ real(dp) :: esr(:,:),eso(:,:)
  character*2 :: atsym
 
- integer :: na(30),la(30)
+ integer :: na(:),la(:)
  integer :: nc,nv
- real(dp) :: fa(30),epa(mxprj,6,2),ea(30,2)
+ real(dp) :: fa(:),epa(:,:,:),ea(:,:)
  character*4 :: psfile
- real(dp) :: uupsa(mmax,2,nv)
+ real(dp) :: uupsa(:,:,:)
 
 
 !Local variables
@@ -648,7 +677,34 @@ end subroutine psmlout
   character(len=40) :: fname, relat_output_spec
   logical :: write_wfns, want_sr_so_form, want_lj_form
  !---
-  
+
+  ! Array extents must match the layout of the caller (oncvpsp_r.F90)
+  call require(size(rr) == mmax .and. size(rho) == mmax, "rr, rho: size /= mmax")
+  call require(size(vpuns,1) == mmax .and. size(vpuns,2) >= 5 .and. &
+               size(vpuns,3) == 2, "vpuns: shape")
+  call require(size(vpuns_sr,1) == mmax .and. size(vpuns_sr,2) >= 5, &
+               "vpuns_sr: shape")
+  call require(size(rhomod,1) == mmax, "rhomod: shape")
+  call require(size(vkb,1) == mmax .and. size(vkb,2) == mxprj .and. &
+               size(vkb,3) >= lmax+1 .and. size(vkb,4) == 2, &
+               "vkb: shape /= (mmax,mxprj,>=lmax+1,2)")
+  call require(size(evkb,1) == mxprj .and. size(evkb,2) >= lmax+1 .and. &
+               size(evkb,3) == 2, "evkb: shape /= (mxprj,>=lmax+1,2)")
+  call require(size(epa,1) == mxprj .and. size(epa,2) >= lmax+1 .and. &
+               size(epa,3) == 2, "epa: shape /= (mxprj,>=lmax+1,2)")
+  call require(size(vsr,1) == mmax .and. size(vsr,2) == 2*mxprj .and. &
+               size(vsr,3) >= lmax+1, "vsr: shape /= (mmax,2*mxprj,>=lmax+1)")
+  call require(all(shape(vso) == shape(vsr)), "vso: shape /= shape(vsr)")
+  call require(size(esr,1) == 2*mxprj .and. size(esr,2) >= lmax+1, &
+               "esr: shape /= (2*mxprj,>=lmax+1)")
+  call require(all(shape(eso) == shape(esr)), "eso: shape /= shape(esr)")
+  call require(size(nproj) >= lmax+1 .and. size(rc) >= lmax+1, "nproj, rc: size")
+  call require(maxval(nproj(1:lmax+1)) <= mxprj, "nproj > mxprj")
+  call require(size(uupsa,1) == mmax .and. size(uupsa,2) == 2 .and. &
+               size(uupsa,3) >= nv, "uupsa: shape")
+  call require(min(size(na),size(la),size(fa),size(ea,1)) >= nc+nv .and. &
+               size(ea,2) == 2, "na, la, fa, ea: size")
+
   call get_psml_options(write_wfns,check_interp,relat_output_spec)
 
   ! Output options
@@ -1017,6 +1073,10 @@ end subroutine psmlout
            if(abs(eso(ii,l1))>0.0d0) npr_so(l1)=npr_so(l1)+1
         end do
      end if
+     ! Every non-local channel must have a scalar-relativistic part
+     if (nproj(l1) > 0 .and. l1 /= lloc+1) then
+        call require(npr_sr(l1) > 0, "no non-zero esr for l=" // str(l1-1))
+     end if
   end do
 
       call xml_NewElement(xf,"nonlocal-projectors")
@@ -1034,6 +1094,8 @@ end subroutine psmlout
             endif
             write(fname,"(a,i1,a,i1,a)") "proj-sr.l=", l1-1, ".seq=", jj,".check"
             call check_grid(r,div_by_r,npts,r0,f0,nrl,fname)
+            call check_projector("proj-sr", l1-1, jj, esr(jj,l1), &
+                                 vsr(:,jj,l1), f0(1:nrl))
             call write_psml_item(xf, class="proj", &
                                  seq=jj, l=l1-1, &
                                  ekb=esr(jj,l1), &
@@ -1059,6 +1121,8 @@ end subroutine psmlout
             endif
             write(fname,"(a,i1,a,i1,a)") "proj-so.l=", l1-1, ".seq=", jj,".check"
             call check_grid(r,div_by_r,npts,r0,f0,nrl,fname)
+            call check_projector("proj-so", l1-1, jj, eso(jj,l1), &
+                                 vso(:,jj,l1), f0(1:nrl))
             call write_psml_item(xf, class="proj", &
                                  seq=jj, l=l1-1, &
                                  ekb=eso(jj,l1), &
@@ -1097,6 +1161,8 @@ end subroutine psmlout
                write(fname,"(a,i1,a,f3.1,a,i1,a)") "proj-lj.l=", l1-1, ".j=", jval, &
                                                    ".seq=", jj, ".check"
                call check_grid(r,div_by_r,npts,r0,f0,nrl,fname)
+               call check_projector("proj-lj", l1-1, jj, evkb(jj,l1,1), &
+                                    vkb(:,jj,l1,1), f0(1:nrl), jval)
                call write_psml_item(xf, class="proj", &
                                  seq=jj, l=l1-1, j=jval, &
                                  ekb=evkb(jj,l1,1), &
@@ -1124,6 +1190,8 @@ end subroutine psmlout
                  write(fname,"(a,i1,a,f3.1,a,i1,a)") "proj-lj.l=", l1-1, ".j=", jval, &
                                                    ".seq=", jj, ".check"
                  call check_grid(r,div_by_r,npts,r0,f0,nrl,fname)
+                 call check_projector("proj-lj", l1-1, jj, evkb(jj,l1,jk), &
+                                      vkb(:,jj,l1,jk), f0(1:nrl), jval)
                  call write_psml_item(xf, class="proj", &
                                  seq=jj, l=l1-1, j=jval, &
                                  ekb=evkb(jj,l1,jk), &
@@ -1210,6 +1278,44 @@ CONTAINS
 end subroutine configuration_info
 
 end subroutine psmlout_r
+
+subroutine require(condition,message)
+! Stop with a message if an internal consistency condition fails
+  logical, intent(in)          :: condition
+  character(len=*), intent(in) :: message
+  if (.not. condition) then
+     write(6,'(a)') "PSML output: consistency check failed: " // message
+     write(0,'(a)') "PSML output: consistency check failed: " // message
+     stop
+  endif
+end subroutine require
+
+subroutine check_projector(label,l,seq,ekb,v,f,jval)
+! Checks a projector just before it is written: it must have a
+! non-zero, finite coefficient and a non-zero radial function, both on
+! the log grid (v) and on the output grid (f). An all-zero projector
+! with ekb=0 is what the psml-4.0.1-76 shape bug produced.
+  character(len=*), intent(in)   :: label
+  integer, intent(in)            :: l, seq
+  real(dp), intent(in)           :: ekb
+  real(dp), intent(in)           :: v(:), f(:)
+  real(dp), intent(in), optional :: jval
+
+  character(len=60) :: id
+
+  if (present(jval)) then
+     write(id,"(a,' l=',i1,' j=',f3.1,' seq=',i1)") label, l, jval, seq
+  else
+     write(id,"(a,' l=',i1,' seq=',i1)") label, l, seq
+  endif
+  call require(ekb /= 0.0_dp, trim(id) // ": ekb is zero")
+  call require(abs(ekb) <= huge(ekb), trim(id) // ": ekb is not finite")
+  call require(maxval(abs(v)) > 0.0_dp, trim(id) // ": projector is zero")
+  call require(maxval(abs(f)) > 0.0_dp, &
+               trim(id) // ": resampled projector is zero")
+  call require(all(abs(f) <= huge(f)), &
+               trim(id) // ": resampled projector is not finite")
+end subroutine check_projector
 
 subroutine add_data(xf,f)
   use xmlf90_wxml
@@ -1816,17 +1922,109 @@ subroutine get_psml_options(write_wfns,check_interp,relat_output_spec)
 
 end subroutine get_psml_options
 
-subroutine get_ec_hints(cvgplt) 
+subroutine get_ec_hints_sr(cvgplt)
 ! Find cutoff hints 'a la pseudo-dojo (ppgen starting point)'
-  real(dp), intent(in) :: cvgplt(2,7,2,4)
+! cvgplt(1:2, error level, projector, l) as filled by run_optimize:
+! cvgplt(1,...) is the cutoff (Ha), cvgplt(2,...) the error level (Ha)
+  real(dp), intent(in) :: cvgplt(:,:,:,:)
 
-  integer :: i
-  
-    ! Take the maxima over angular momenta; nearest integer
-  do i = 1, 7
-     ec_hint(i) = hint_t(cvgplt(2,i,1,1),nint(maxval(cvgplt(1,i,1,:))))
+  integer :: i, l
+
+  call check_cvgplt_shape(size(cvgplt,1),size(cvgplt,2))
+  do l = 1, size(cvgplt,4)
+     call warn_unreached_levels(cvgplt(1,:,1,l), l-1, 0)
   enddo
-  
-end subroutine get_ec_hints
+  ! First projector of each channel; maximum over angular momenta
+  do i = 1, 7
+     ec_hint(i) = hint_t(err_level_of(i),nint(maxval(cvgplt(1,i,1,:))))
+  enddo
+  call make_ec_hints_monotonic()
+  call check_ec_hints()
+
+end subroutine get_ec_hints_sr
+
+subroutine get_ec_hints_r(cvgplt)
+! Fully relativistic version: cvgplt(1:2, level, projector, l, kappa)
+  real(dp), intent(in) :: cvgplt(:,:,:,:,:)
+
+  integer :: i, l, ikap
+
+  call check_cvgplt_shape(size(cvgplt,1),size(cvgplt,2))
+  do ikap = 1, size(cvgplt,5)
+     do l = 1, size(cvgplt,4)
+        call warn_unreached_levels(cvgplt(1,:,1,l,ikap), l-1, ikap)
+     enddo
+  enddo
+  ! First projector of each channel; maximum over l and both kappa values
+  do i = 1, 7
+     ec_hint(i) = hint_t(err_level_of(i),nint(maxval(cvgplt(1,i,1,:,:))))
+  enddo
+  call make_ec_hints_monotonic()
+  call check_ec_hints()
+
+end subroutine get_ec_hints_r
+
+subroutine check_cvgplt_shape(n1,n2)
+  integer, intent(in) :: n1, n2
+  if (n1 /= 2 .or. n2 /= 7) then
+     write(6,'(a,2i4)') 'get_ec_hints: unexpected cvgplt shape: ', n1, n2
+     stop
+  endif
+end subroutine check_cvgplt_shape
+
+function err_level_of(i) result(err)
+! Error levels used in run_optimize: 0.01 * 10**(-(i-1)/2), i=1..7
+  integer, intent(in) :: i
+  real(dp) :: err
+  err = 0.01_dp * sqrt(0.1_dp)**(i-1)
+end function err_level_of
+
+subroutine warn_unreached_levels(cutoff, l, ikap)
+! run_optimize leaves cvgplt at zero for the error levels that the
+! residual kinetic energy of a projector never reaches. A channel with a
+! cutoff at the first level but none at a later one has not reached that
+! level, and the hint for it is only a lower bound.
+! ikap = 0 in the sr/nr case, else the kappa index of the fr case.
+  real(dp), intent(in) :: cutoff(:)
+  integer, intent(in)  :: l, ikap
+  integer :: i
+  if (cutoff(1) <= 0.0_dp) return   ! channel not present
+  do i = 2, size(cutoff)
+     if (cutoff(i) <= 0.0_dp) then
+        if (ikap == 0) then
+           write(6,'(a,i2,a,1p,e9.2,a)') 'WARNING get_ec_hints: l=', l, &
+                ' projector 1 does not reach the error level ', &
+                err_level_of(i), ' Ha; its cutoff hint is a lower bound'
+        else
+           write(6,'(a,i2,a,i2,a,1p,e9.2,a)') 'WARNING get_ec_hints: l=', l, &
+                ' kappa index ', ikap, &
+                ' projector 1 does not reach the error level ', &
+                err_level_of(i), ' Ha; its cutoff hint is a lower bound'
+        endif
+     endif
+  enddo
+end subroutine warn_unreached_levels
+
+subroutine make_ec_hints_monotonic()
+! A smaller error level never needs a lower cutoff: when the channel that
+! sets a hint does not reach the next level, carry the hint forward
+  integer :: i
+  do i = 2, 7
+     ec_hint(i)%cutoff_hint = max(ec_hint(i)%cutoff_hint, &
+                                  ec_hint(i-1)%cutoff_hint)
+  enddo
+end subroutine make_ec_hints_monotonic
+
+subroutine check_ec_hints()
+! The low/normal/high hints written to the PSML file (levels 5, 6, 7)
+! must be positive and non-decreasing
+  if (ec_hint(5)%cutoff_hint <= 0 .or.                         &
+      ec_hint(5)%cutoff_hint > ec_hint(6)%cutoff_hint .or.     &
+      ec_hint(6)%cutoff_hint > ec_hint(7)%cutoff_hint) then
+     write(6,'(a,3i8)') 'get_ec_hints: inconsistent cutoff hints ' // &
+          '(low, normal, high): ', ec_hint(5:7)%cutoff_hint
+     stop
+  endif
+end subroutine check_ec_hints
 
 end module m_psmlout

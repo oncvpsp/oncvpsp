@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <psml version="1.1" energy_unit="hartree" length_unit="bohr"
- uuid="fe22a2c0-b1d1-11f1-7118-0243b77db9d9"
+ uuid="af67ff00-ed9e-11f1-5185-4131fafbab12"
  xmlns="http://esl.cecam.org/PSML/ns/1.1">
-<provenance creator="ONCVPSP-4.0.1+psml-4.0.1-81 (fully-relativistic)"
- date="2026-09-16">
+<provenance creator="ONCVPSP-4.0.1+psml-4.0.1-82 (fully-relativistic)"
+ date="2026-12-01">
 <annotation action="semilocal-pseudopotential-generation"
  action-cont="projectors-generation" />
 <input-file name="oncvpsp-input" format="legacy">
@@ -84,8 +84,8 @@
 <pseudo-atom-spec atomic-label="Hg" atomic-number="80." z-pseudo="12."
  flavor="Hamann's oncvpsp" relativity="dirac" spin-dft="no"
  core-corrections="no">
-<annotation pseudo-energy="-40.4055031438" cutoff_hint_low="7"
- cutoff_hint_normal="7" cutoff_hint_high="8" />
+<annotation pseudo-energy="-40.4055031438" cutoff_hint_low="16"
+ cutoff_hint_normal="17" cutoff_hint_high="18" />
 <exchange-correlation>
 <annotation oncvpsp-xc-code="3"
  oncvpsp-xc-type="LDA -- Ceperley-Alder Perdew-Zunger" />

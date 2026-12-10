@@ -63,6 +63,21 @@ foreach(test_name ${oncvpspsr_tests})
     set_property(TEST ${test_name} PROPERTY LABEL "sr")
 endforeach(test_name)
 
+# fldiff.pl compares numbers only: values inside quoted XML attributes,
+# such as the cutoff hints, count as text and never fail it. Compare the
+# three cutoff_hint_* attributes of the PSML output with the reference
+# literally. The test that inserts it sets PSML_REF and PSML_OUT (bash).
+set(psml_hint_check "
+            hints_ref=\$(grep -o 'cutoff_hint_[a-z]*=\"[0-9]*\"' \"\$PSML_REF\")
+            hints_out=\$(grep -o 'cutoff_hint_[a-z]*=\"[0-9]*\"' \"\$PSML_OUT\")
+            if [ -z \"\$hints_ref\" ] || [ \"\$hints_ref\" != \"\$hints_out\" ]; then
+                echo; echo 'PSML cutoff hints differ from the reference:'
+                echo \"  ref: \$(echo \$hints_ref)\"
+                echo \"  out: \$(echo \$hints_out)\"
+                exit 1
+            fi
+")
+
 set(oncvpspr_tests
     "52_Te" "74_W" "80_Hg"
 )
@@ -95,7 +110,13 @@ foreach(test_name ${oncvpspr_tests})
             grep -E 'Summary  : no significant difference|Summary  : different lines=\\s*[0-9]+ , max abs_diff= -?0\\.000e[\\+\\-]00 \\(.*\\), max rel_diff= -?0\\.000e[\\+\\-]00 \\(.*\\)' ${psml_diff_out}
             psml_success=\$?
             cat ${psml_diff_out}
-            exit \$psml_success
+            if [ \$psml_success -ne 0 ]; then
+                exit \$psml_success
+            fi
+            PSML_REF=${psml_ref}
+            PSML_OUT=${psml_out}
+            ${psml_hint_check}
+            exit 0
         ")
     endif()
 
@@ -222,7 +243,13 @@ if(ONCVPSP_WITH_TOML)
                 grep -E 'Summary  : no significant difference|Summary  : different lines=\\s*[0-9]+ , max abs_diff= -?0\\.000e[\\+\\-]00 \\(.*\\), max rel_diff= -?0\\.000e[\\+\\-]00 \\(.*\\)' ${psml_diff_out}
                 psml_success=\$?
                 cat ${psml_diff_out}
-                exit \$psml_success
+                if [ \$psml_success -ne 0 ]; then
+                    exit \$psml_success
+                fi
+                PSML_REF=${psml_ref}
+                PSML_OUT=${psml_out}
+                ${psml_hint_check}
+                exit 0
             "
             WORKING_DIRECTORY ${test_run_dir}
         )
