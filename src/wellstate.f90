@@ -207,6 +207,10 @@
 &          '     half-point radius =',rr(irc)+rwell
  end if
 
+!carry over node count (as wellstate_r): the caller labels this state with it
+!and starts the next well state one above it
+ nnin=nn
+
  deallocate(vwell)
  return
  end subroutine wellstate
