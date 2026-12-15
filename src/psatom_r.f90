@@ -168,7 +168,7 @@
        emin=1.10d0*ea(ii,ikap)
        emax=0.90d0*ea(ii,ikap)
        call lschvkbb(na(ii),la(ii),nproj(l1),ierr,et,emin,emax, &
-&                   rr,vtot,vkb(1,1,l1,ikap),evkb(1,l1,ikap),uu,up,mmax,mch)
+&                   rr,vtot,vkb(1,1,l1,ikap),evkb(1,l1,ikap),uu,up,mmax,mch,0.0d0)
        
        if(ierr .ne. 0) then
          write(6,'(/a,3i4)') &

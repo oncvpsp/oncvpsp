@@ -35,7 +35,6 @@
  use, intrinsic :: iso_fortran_env, only: stdin => input_unit, stdout => output_unit, stderr => error_unit
  use m_psmlout, only: psmlout_r, copy_input_file_for_psml, copy_input_unit_for_psml, PSML_PATCH, get_ec_hints
  use input_text_m, only: read_input_text_r
- use tailcut_m, only: rnin_force, tail_last_nonzero
 #if (defined WITH_TOML)
  use input_toml_m, only: read_input_toml_r
 #endif
@@ -62,7 +61,7 @@
  real(dp) :: al,amesh,csc,csc1,depsh,depsht,drl,eeel,fj
  real(dp) :: eeig,eexc
  real(dp) :: emax,epsh1,epsh1t,epsh2,epsh2t,rxpsh
- real(dp) :: et,etest,emin,sls
+ real(dp) :: et,etest,emin,sls,rtail
  real(dp) :: fcfact,rcfact,dvloc0,soscale
  real(dp) :: fcfact_min,fcfact_max,fcfact_step
  real(dp) :: rcfact_min,rcfact_max,rcfact_step
@@ -634,8 +633,18 @@
     end if
 
    rhoae(:,kk)=rhoae(:,kk)+fj*((uu(:,1)/rr(:))**2 + (uu(:,2)/rr(:))**2)
-! the pseudo solver truncates this state at the same radius as the AE solver
-   rnin_force=tail_last_nonzero(uu(:,1),rr,mmax)
+
+! radius where the all-electron solver set this state to zero; the pseudo
+! solver starts its inward integration there too, so that the all-electron
+! and pseudo valence densities are truncated identically for unscreening
+   rtail=0.0d0
+   do jj=mmax,1,-1
+     if(uu(jj,1)/=0.0d0) then
+       rtail=rr(jj)
+       exit
+     end if
+   end do
+
    rhotae(:)=rhotae(:)+fa(nc+kk)*rhoae(:,kk)
 
    emax=0.90d0*et
@@ -643,14 +652,12 @@
 
    call lschvkbb(ll+nodes(l1)+1,ll,nproj(l1),ierr,et,emin,emax, &
 &                rr,vp(1,lloc+1,ikap),vkb(1,1,l1,ikap),evkb(1,l1,ikap), &
-&                uu(1,1),up(1,1),mmax,mch)
+&                uu(1,1),up(1,1),mmax,mch,rtail)
    if(ierr .ne. 0) then
      write(6,'(a,i2,a,i2)') 'oncvpsp_r: lschvkbb convergence ERROR, n=',&
 &     ll+1,'  l=',ll
      stop
    end if
-
-   rnin_force=-1.0d0
 
 ! save valence pseudo wave functions for uprout
    uupsa(:,ikap,kk)=uu(:,1)
