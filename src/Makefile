@@ -6,7 +6,7 @@
 
 include ../make.inc
 
-OBJS_ALL =	aeo.o check_data.o const_basis.o dpnint.o eresid.o exchdl.o \
+OBJS_ALL =	aeo.o m_libxc_list.o m_uuid.o check_data.o const_basis.o dpnint.o eresid.o exchdl.o \
 		exc_off_pbe.o excpzca.o excwig.o input_text_m.o ldiracfb.o ldiracfs.o \
 		lschfb.o lschfs.o lschkb.o lschpb.o lschpse.o lschps.o \
 		lschvkbbe.o lschvkbb.o lschvkbs.o modcore.o optimize.o \
@@ -41,7 +41,11 @@ WXML_LIB=xmlf90-wxml/libwxml.a
 wxml:
 	(cd xmlf90-wxml; $(MAKE) module)
 #
-m_psmlout.o: wxml m_libxc_list.o
+m_psmlout.o: wxml m_libxc_list.o m_uuid.o
+
+# module dependencies (needed for the build order, also with make -j)
+oncvpsp.o oncvpsp_nr.o oncvpsp_r.o: m_psmlout.o input_text_m.o
+exc_libxc.o: $(filter functionals.o,$(OBJS_LIBXC))
 INCLUDE_WXML=-I./xmlf90-wxml
 
 

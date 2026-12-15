@@ -1,0 +1,50 @@
+name: make build and reference tests
+
+# The make build (src/Makefile) with checks and floating-point traps, the
+# reference tests with tight tolerances (scripts/run_tests.sh: scalar- and
+# fully relativistic outputs against tests/refs, non-relativistic runs to
+# completion, PSML well-formed) and the quick libxc matrix. The CMake build
+# and the fldiff-based CTest cases run in cmake_ctest.yaml.
+
+on:
+  push:
+    branches: [ "master" ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: gfortran with libxc (make)
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install compiler and libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gfortran liblapack-dev libblas-dev libxc-dev libxml2-utils
+
+      # The tracked make.inc holds developer-specific paths: replace it here.
+      - name: Use the CI make.inc
+        run: cp .github/ci/make.inc.ubuntu make.inc
+
+      - name: Build
+        run: make -C src -j$(nproc) all
+
+      - name: Reference tests
+        run: NPROC=$(nproc) sh scripts/run_tests.sh
+
+      - name: libxc functional matrix (quick)
+        run: NPROC=$(nproc) sh scripts/run_libxc_matrix.sh quick
+
+      - name: Upload test outputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-outputs
+          path: tests/run/
