@@ -35,6 +35,7 @@
  use, intrinsic :: iso_fortran_env, only: stdin => input_unit, stdout => output_unit, stderr => error_unit
  use m_psmlout, only: psmlout_r, copy_input_file_for_psml, copy_input_unit_for_psml, PSML_PATCH, get_ec_hints
  use input_text_m, only: read_input_text_r
+ use tailcut_m, only: rnin_force, tail_last_nonzero
 #if (defined WITH_TOML)
  use input_toml_m, only: read_input_toml_r
 #endif
@@ -633,6 +634,8 @@
     end if
 
    rhoae(:,kk)=rhoae(:,kk)+fj*((uu(:,1)/rr(:))**2 + (uu(:,2)/rr(:))**2)
+! the pseudo solver truncates this state at the same radius as the AE solver
+   rnin_force=tail_last_nonzero(uu(:,1),rr,mmax)
    rhotae(:)=rhotae(:)+fa(nc+kk)*rhoae(:,kk)
 
    emax=0.90d0*et
@@ -646,6 +649,8 @@
 &     ll+1,'  l=',ll
      stop
    end if
+
+   rnin_force=-1.0d0
 
 ! save valence pseudo wave functions for uprout
    uupsa(:,ikap,kk)=uu(:,1)

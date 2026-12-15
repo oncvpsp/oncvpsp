@@ -31,6 +31,7 @@
 !mmax  size of log grid
 !mch matching mesh point for inward-outward integrations
 
+ use tailcut_m, only: tail_nin
  implicit none
  integer, parameter :: dp=kind(1.0d0)
 
@@ -133,10 +134,10 @@
   
    if(node-nn+ll+1==0) then
   
-! start inward integration at 10*classical turning
-! point with simple exponential
+! start inward integration with simple exponential where the bound state
+! has decayed (see tailcut.f90; was 10*classical turning point)
   
-     nin=mch+2.3d0/al
+     nin=tail_nin(mch,ee,rr,mmax,.false.)
      if(nin+4>mmax) nin=mmax-4
      xkap=dsqrt(sls/rr(nin)**2 + 2.0d0*(vv(nin)-ee))
   

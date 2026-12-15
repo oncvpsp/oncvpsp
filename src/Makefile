@@ -14,7 +14,7 @@ OBJS_ALL =	aeo.o m_libxc_list.o m_uuid.o check_data.o const_basis.o dpnint.o ere
 		sbf_rc_der.o tfapot.o vkboutwf.o vkbphsft.o vout.o vpinteg.o \
 		vploc.o wf_rc_der.o modcore2.o gg1cc.o gp1cc.o gpp1cc.o \
 		der2exc.o modcore3.o sbf_basis_con.o run_ghosts.o \
-		lschpsbar.o vrel.o
+		lschpsbar.o vrel.o tailcut.o
 
 OBJS_NRSR =	fphsft.o fpovlp.o gnu_script.o linout.o psatom.o \
 		relatom.o run_config.o run_diag.o run_phsft.o run_plot.o \
@@ -44,7 +44,8 @@ wxml:
 m_psmlout.o: wxml m_libxc_list.o m_uuid.o
 
 # module dependencies (needed for the build order, also with make -j)
-oncvpsp.o oncvpsp_nr.o oncvpsp_r.o: m_psmlout.o input_text_m.o
+oncvpsp.o oncvpsp_nr.o oncvpsp_r.o: m_psmlout.o input_text_m.o tailcut.o
+lschfb.o lschpb.o lschvkbb.o ldiracfb.o: tailcut.o
 exc_libxc.o: $(filter functionals.o,$(OBJS_LIBXC))
 INCLUDE_WXML=-I./xmlf90-wxml
 
