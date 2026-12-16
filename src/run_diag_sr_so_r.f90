@@ -148,7 +148,7 @@
 
       call lschvkbb(ll+iprj,ll,nvkbt,ierr,etest,emin,emax, &
 &                   rr,vp(1,lloc+1,ikap),vkbt,evkbt, &
-&                   uu,up,mmax,mch)
+&                   uu,up,mmax,mch,0.0d0)
       if(ierr/=0) then
         write(6,'(a,4i4,1p,2e16.8)') 'run_diag_sr_so_r: lschvkbb ERROR', &
 &             iprj,ll,kap,ierr,epa(iprj,l1,ikap),etest

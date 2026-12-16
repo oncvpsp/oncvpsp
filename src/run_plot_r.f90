@@ -167,7 +167,7 @@
         
        call lschvkbb(ll+iprj,ll,npr,ierr,etest,emin,emax, &
 &                    rr,vp(1,lloc+1,ikap),vkb(1,1,l1,ikap),evkb(1,l1,ikap), &
-&                    u2,up,mmax,mch)
+&                    u2,up,mmax,mch,0.0d0)
        sgnae=1.0d0
        sgnps=1.0d0
      else

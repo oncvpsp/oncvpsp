@@ -17,7 +17,7 @@
 ! along with this program.  If not, see <http://www.gnu.org/licenses/>.
 !
  subroutine lschvkbb(nn,ll,nvkb,ierr,ee,emin,emax, &
-&   rr,vloc,vkb,evkb,uu,up,mmax,mch)
+&   rr,vloc,vkb,evkb,uu,up,mmax,mch,rforce)
 
 ! Finds bound states of a  pseudopotential with
 ! Vanderbilt-Kleinman-Bylander non-local projectors
@@ -38,12 +38,15 @@
 !up  d(uu)/dr
 !mmax  size of log grid
 !mch matching mesh point for inward-outward integrations
+!rforce  radius at which to start the inward integration, normally where
+!        the all-electron solver cut the same state; 0.0d0 to use the
+!        default rule in tailnin
 
  implicit none
  integer, parameter :: dp=kind(1.0d0)
 
 !Input Variables
- real(dp) :: emin,emax
+ real(dp) :: emin,emax,rforce
  real(dp) :: rr(mmax),vloc(mmax),vkb(mmax,nvkb),evkb(nvkb)
  integer :: nn,ll,nvkb,mmax
 
@@ -144,10 +147,10 @@
 
    if(node-nn+ll+1==0) then
   
-! start inward integration at 10*classical turning
-! point with simple exponential
+! start inward integration with simple exponential where the bound
+! state has decayed (see tailnin; formerly 10*classical turning point)
   
-     nin=mch+2.3d0/al
+     call tailnin(mch,ee,rr,mmax,rforce,nin)
      if(nin+4>mmax) nin=mmax-4
      xkap=dsqrt(sls/rr(nin)**2 + 2.0d0*(vloc(nin)-ee))
   

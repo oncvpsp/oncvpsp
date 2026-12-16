@@ -494,7 +494,7 @@
 
    call lschvkbb(ll+nodes(l1)+1,ll,nproj(l1),ierr,et,emin,emax, &
 &                rr,vp(1,lloc+1),vkb(1,1,l1),evkb(1,l1), &
-&                uu,up,mmax,mch)
+&                uu,up,mmax,mch,0.0d0)
 
    if(ierr/=0) then 
      write(6,'(a,3i4)') 'oncvpsp: lschvkbb ERROR',ll+nodes(l1)+1,ll,ierr

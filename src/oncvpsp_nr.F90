@@ -60,7 +60,7 @@
  real(dp) :: al,amesh,csc,csc1,deblt,depsh,depsht,drl,eeel
  real(dp) :: eeig,eexc
  real(dp) :: emax,epsh1,epsh1t,epsh2,epsh2t,rxpsh
- real(dp) :: et,etest,emin,sls
+ real(dp) :: et,etest,emin,sls,rtail
  real(dp) :: fcfact,rcfact,dvloc0
  real(dp) :: fcfact_min,fcfact_max,fcfact_step
  real(dp) :: rcfact_min,rcfact_max,rcfact_step
@@ -559,6 +559,17 @@
 
    rhoae(:,kk)=(uu(:)/rr(:))**2
 
+! radius where the all-electron solver set this state to zero; the pseudo
+! solver starts its inward integration there too, so that the all-electron
+! and pseudo valence densities are truncated identically for unscreening
+   rtail=0.0d0
+   do jj=mmax,1,-1
+     if(uu(jj)/=0.0d0) then
+       rtail=rr(jj)
+       exit
+     end if
+   end do
+
    rhotae(:)=rhotae(:) + fa(nc+kk)*rhoae(:,kk)
 
    emax=0.75d0*et
@@ -566,7 +577,7 @@
 
    call lschvkbb(ll+nodes(l1)+1,ll,nproj(l1),ierr,et,emin,emax, &
 &                rr,vp(1,lloc+1),vkb(1,1,l1),evkb(1,l1), &
-&                uu,up,mmax,mch)
+&                uu,up,mmax,mch,rtail)
 
    if(ierr/=0) then
      write(6,'(a,3i4)') 'oncvpsp: lschvkbb ERROR',ll+nodes(l1)+1,ll,ierr

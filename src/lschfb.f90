@@ -183,10 +183,10 @@
   
    if(node-nn+ll+1==0) then
   
-! start inward integration at 10*classical turning
-! point with simple exponential
+! start inward integration with simple exponential where the bound
+! state has decayed (see tailnin; formerly 10*classical turning point)
   
-     nin=mch+2.3d0/al
+     call tailnin(mch,ee,rr,mmax,0.0d0,nin)
      if(nin+4>mmax) nin=mmax-4
      xkap=dsqrt(sls/rr(nin)**2 + 2.0d0*(vv(nin)-ee))
   

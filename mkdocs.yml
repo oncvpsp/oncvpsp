@@ -16,6 +16,7 @@ nav:
     - Core correction: core_correction.md
     - Relativistic : relativistic.md
     - Program Overview: program_overview.md
+    - Bound-state cut: tail_cut.md
     - Libxc Use: libxc_use.md
     - Coding Standards: coding_standards.md
     - Pwscf Exc: pwscf_exc.md
