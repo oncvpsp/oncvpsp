@@ -47,7 +47,7 @@
  integer :: mch,mchf,mmax,n1,n2,nc,nlim,nlloc,nlmax,irpsh,nrl
  integer :: nrl0
  integer :: nv,irct,ncnf,nvt
- integer :: iprj,mxprj
+ integer :: iprj,mxprj,nnw
  integer,allocatable :: npa(:,:)
 !
  integer :: dtime(8),na(30),la(30),np(6)
@@ -467,6 +467,11 @@
 !otherwise shift up by input debl
    if(iprj==0) epa(1,l1)=ep(l1)
    if(iprj<nproj(l1))then
+!nnw: principal quantum number of the previous projector state as actually
+!used (wellstate moves to more nodes when the well would get too narrow);
+!the next well state starts one above it.  npa(1,l1) keeps the first n above
+!the core: run_diag uses it to count the core nodes of this l.
+     nnw=npa(max(iprj,1),l1)
      do kk=1,nproj(l1)-iprj
        iprj=iprj+1
        if(iprj>1 .and. debl(l1)<=0.0d0) then
@@ -477,11 +482,13 @@
        end if
        if(iprj>1) then
          epa(iprj,l1)=epa(iprj-1,l1)+debl(l1)
-         npa(iprj,l1)=npa(iprj-1,l1)+1
+         npa(iprj,l1)=nnw+1
        end if
 
-       call wellstate(npa(iprj,l1),ll,irc(l1),epa(iprj,l1),rr, &
+       nnw=npa(iprj,l1)
+       call wellstate(nnw,ll,irc(l1),epa(iprj,l1),rr, &
 &                     vfull,uu,up,zz,mmax,mch,srel)
+       if(iprj>1) npa(iprj,l1)=nnw
        uua(:,iprj)=uu(:)
        upa(:,iprj)=up(:)
      end do !kk

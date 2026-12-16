@@ -48,7 +48,8 @@
  integer :: nrl0
  integer :: nv,irct,ncnf,nvt
  integer :: ikap,kap,mkap
- integer :: iprj,mxprj
+ integer :: iprj,mxprj,nnw,nnprev
+ integer,allocatable :: nwk(:)
  integer,allocatable :: npa(:,:)
 !
  integer :: dtime(8),na(30),la(30),np(6)
@@ -297,6 +298,7 @@
  allocate(vo(mmax),vxc(mmax))
  allocate(rhoae(mmax,nv),rhops(mmax,nv),rhotae(mmax))
  allocate(npa(mxprj,6))
+ allocate(nwk(mxprj)); nwk(:)=0
  allocate(epa(mxprj,6,2),fpa(mxprj,6,2))
  allocate(uua(mmax,mxprj,2),upa(mmax,mxprj,2))
  allocate(vsr(mmax,2*mxprj,4),vso(mmax,2*mxprj,4))
@@ -496,6 +498,7 @@
 
    if(iprj==0) epa(1,l1,ikap)=ep(l1,ikap)
    if(iprj<nproj(l1))then
+     nnprev=npa(max(iprj,1),l1)
      do kk=1,nproj(l1)-iprj
        iprj=iprj+1
        if(iprj>1 .and.debl(l1)<=0.0d0) then
@@ -505,14 +508,14 @@
          stop
        end if
 
-! npa is not reset for ikap=2 to retain same node count for consistency with
-! keeping same well potential as for ikap=1.  Note that it may have been
-! reset by wellstate which is only now called foerer ikap1.
+! The node count of the ikap=1 well states (nwk, as returned by wellstate,
+! which may increase it) is kept for ikap=2 for consistency with keeping
+! the same well potential as for ikap=1.  Each ikap=1 well state starts one
+! above the previous projector state as actually found (nnprev).  npa(1,l1)
+! keeps the first n above the core: run_diag_r and run_diag_sr_so_r use it
+! to count the core nodes of this l.
        if(iprj>1) then
          epa(iprj,l1,ikap)=epa(iprj-1,l1,ikap)+debl(l1)
-         if(ikap==1) then
-           npa(iprj,l1)=npa(iprj-1,l1)+1
-         end if
        end if
 
 ! since new wellstate can change npa, well potential is calculated for
@@ -520,25 +523,30 @@
 ! bound and shoould always have a bound state for this combination of
 ! npa and vwell
        if(ikap==1) then
-         call wellstate_r(npa(iprj,l1),ll,kap,irc(l1),epa(iprj,l1,ikap), &
+         nnw=npa(1,l1)
+         if(iprj>1) nnw=nnprev+1
+         call wellstate_r(nnw,ll,kap,irc(l1),epa(iprj,l1,ikap), &
 &                         rr,vfull,vwell(1,iprj),uu,up,zz,mmax,mch)
+         nwk(iprj)=nnw
+         if(iprj>1) npa(iprj,l1)=nnw
+         nnprev=nnw
        else
-         et=epa(iprj,l1,ikap)
-         call ldiracfb(npa(iprj,l1),ll,kap,ierr,epa(iprj,l1,ikap), &
+         nnw=nwk(iprj)
+         call ldiracfb(nnw,ll,kap,ierr,epa(iprj,l1,ikap), &
 &                         rr,zz,vwell(1,iprj),uu,up,mmax,mch)
 
           if(ierr /= 0) then
             write(6,'(a,i2,a,i2,a,i3,a,f12.6)') &
 &                 'oncvpsp_r 474: ldiracfb convergence ERROR, n=',&
-&                  npa(iprj,l1),'  l=',ll, 'kap=',kap, ' epa=', &
+&                  nnw,'  l=',ll, 'kap=',kap, ' epa=', &
 &                  epa(iprj,l1,ikap)
 
             stop
           end if
 
           write(6,'(/a,i3,a,i3,a,i3/a,f8.4)') &
-&                  '   Wellstate for l =',ll,'  n =',npa(iprj,l1),' kap=',kap, &
-&                  '     eigenvalue = ',et
+&                  '   Wellstate for l =',ll,'  n =',nnw,' kap=',kap, &
+&                  '     eigenvalue = ',epa(iprj,l1,ikap)
        end if
 
        call renorm_r(uu,rr,ll,kap,zz,mmax,cnorm)

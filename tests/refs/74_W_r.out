@@ -293,10 +293,10 @@ Calculating optimized projector #   3
          0.00001     0.00027       29.07
 
    Wellstate for l =  1  n =  6 kap=  1
-     eigenvalue =   3.1429
+     eigenvalue =   0.0095
 
    Wellstate for l =  1  n = 10 kap=  1
-     eigenvalue =   5.0095
+     eigenvalue =   4.9968
 
 Calculating optimized projector #   1
 
@@ -489,10 +489,10 @@ Calculating optimized projector #   3
          0.00001     0.00027       58.32
 
    Wellstate for l =  2  n =  9 kap=  2
-     eigenvalue =   4.8113
+     eigenvalue =   4.8232
 
    Wellstate for l =  2  n = 11 kap=  2
-     eigenvalue =   9.8232
+     eigenvalue =   9.8235
 
 Calculating optimized projector #   1
 
@@ -657,7 +657,7 @@ Calculating optimized projector #   2
      eigenvalue =   0.1000
 
    Wellstate for l =  3  n =  7 kap=  3
-     eigenvalue =   3.1000
+     eigenvalue =   3.0939
 
 Calculating optimized projector #   1
 
