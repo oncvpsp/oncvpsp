@@ -390,6 +390,8 @@ contains
     real(8), allocatable :: d2edn2(:), d2eds2(:), d2ednds(:)
 
     real(8), allocatable :: dpr(:), dppr(:), dlap(:)
+    logical, allocatable :: screened(:)
+    integer :: ilo, ihi
     real(8)   :: parameters(2)
 
 
@@ -630,12 +632,34 @@ contains
           allocate (dpr(np))
           allocate (dppr(np))
           allocate (dlap(np))
+          ! libxc returns zero (energy and all derivatives) where the density
+          ! is below the functional's density threshold.  For functionals
+          ! whose de/d|grad n| does not vanish at low density (B88: in an
+          ! exponential tail it decays only as 1/(6 ln 2x), x=|grad n|/n^(4/3)),
+          ! the 5-point derivative of dedgrad across such a point is a spike
+          ! of the size of de/d|grad n| over the mesh spacing.  It sits where
+          ! the density tail crosses the threshold, moves with the density
+          ! and, weighted by r**2 in the Anderson mixing of the atom SCF
+          ! loops, can stall their convergence (Cu with BP, Ba with BLYP).
+          ! The divergence term is therefore dropped at every point whose
+          ! derivative stencil (see derivs) reaches a screened point; there
+          ! v = de/dn (zero at the screened points themselves).
+          allocate (screened(np))
+          do i = 1, np
+             screened(i) = all(dedrho(i, :) == 0.0d0) .and. all(dedgrad(i, :) == 0.0d0)
+          end do
           do is = 1, nspin
              call derivs(np, dedgrad(:,is), al, rr, dpr, dppr, dlap)
              !          v(:, is) = v(:, is) - mesh_divergence(m, dedgrad(:, is))
-             v(:, is) = v(:, is) - (2.0d0/rr(:)*dedgrad(:,is) + dpr(:))
+             do i = 1, np
+                ilo = max(1, min(i - 2, np - 4))
+                ihi = min(np, max(i + 2, 5))
+                if (.not. any(screened(ilo:ihi))) then
+                   v(i, is) = v(i, is) - (2.0d0/rr(i)*dedgrad(i,is) + dpr(i))
+                end if
+             end do
           end do
-          deallocate (dpr, dppr, dlap)
+          deallocate (dpr, dppr, dlap, screened)
        elseif (functl%deriv_method == XC_DERIV_ANALYTICAL) then
           stop 'functionals: ERROR - no analytical derivatives coded'
        end if

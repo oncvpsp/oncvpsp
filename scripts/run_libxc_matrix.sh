@@ -35,9 +35,7 @@ TOL_EP=2.0e-5   # pseudoatom total energy, Ha
 #   nonrel:83_Bi, nonrel:80_Hg   pspot: "first pseudo wave function has node"
 #                                (parameters made for relativistic atoms)
 #   fullrel:60_Nd_GHOST          run_diag_r: lschvkbbe ERROR (any functional)
-#   fullrel:56_Ba:-106131        BLYP: psatom_r does not converge for test
-#                                configuration 4
-SKIP="nonrel:83_Bi nonrel:80_Hg fullrel:60_Nd_GHOST fullrel:56_Ba:-106131"
+SKIP="nonrel:83_Bi nonrel:80_Hg fullrel:60_Nd_GHOST"
 
 TOP=$(cd "$(dirname "$0")/.." && pwd)
 TESTDIR=$TOP/tests
